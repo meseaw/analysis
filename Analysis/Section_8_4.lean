@@ -144,38 +144,140 @@ theorem exist_tendsTo_sup_of_closed {E: Set ℝ} (hnon: E.Nonempty) (hbound: Bdd
 /-- Proposition 8.4.7 / Exercise 8.4.1 -/
 theorem exists_function {X Y : Type} {P : X → Y → Prop} (h: ∀ x, ∃ y, P x y) :
   ∃ f : X → Y, ∀ x, P x (f x) := by
-  sorry
+  let Y'(x:X):Type _:={y|P x y}
+  have:=axiom_of_choice (I:=X) (X:=Y') (by
+    intro x
+    simp [Y']
+    exact h x
+  )
+  let f:=this.some
+  use fun x↦f x
+  intro x
+  simp
+  have:=f x |>.property
+  simp only [Set.mem_setOf] at this
+  exact this
 
 /-- Exercise 8.4.1.  The spirit of the question here is to establish this result directly
 from {name}`exists_function`, avoiding previous results that relied more explicitly
 on the axiom of choice. -/
 theorem axiom_of_choice_from_exists_function {I: Type} {X: I → Type} (h : ∀ i, Nonempty (X i)) :
   Nonempty (∀ i, X i) := by
-  sorry
+  have:=exists_function (X:=I) (Y:=Σ j,X j) (P:=fun x y↦x=y.1) (by
+    intro i
+    simp
+  )
+  choose f hf using this
+  simp at hf
+  use fun i↦
+    show X i by
+      rw [hf i]
+      exact f i |>.2
 
 /-- Exercise 8.4.2 -/
 theorem exists_set_singleton_intersect {I U:Type} {X: I → Set U} (h: Set.PairwiseDisjoint .univ X)
   (hnon: ∀ α, Nonempty (X α)) :
   ∃ Y : Set U, ∀ α, Nat.card (Y ∩ X α : Set U) = 1 := by
-  sorry
+  let f:=axiom_of_choice hnon |>.some
+  let Y:=(.univ:Set I).image (fun i↦f i |>.1)
+  use Y
+  intro i
+  simp
+  use f i
+  ext a
+  simp [Y]
+  constructor
+  . intro ha
+    choose j hj using ha.1
+    rw [←hj]
+    have:i=j:=by
+      by_contra
+      rw [Set.PairwiseDisjoint,Set.pairwise_univ] at h
+      specialize h this
+      rw [Function.onFun_apply] at h
+      have hfj:=f j |>.2
+      rw [hj] at hfj
+      grind
+    rw [this]
+  intro ha
+  have:=f i |>.2
+  rw [←ha] at this
+  simp [this]
+  use i
+  exact ha.symm
 
 /-- Exercise 8.4.2.  The spirit of the question here is to establish this result directly
 from {name}`exists_set_singleton_intersect`, avoiding previous results that relied more explicitly
 on the axiom of choice. -/
 theorem axiom_of_choice_from_exists_set_singleton_intersect {I: Type} {X: I → Type} (h : ∀ i, Nonempty (X i)) :
   Nonempty (∀ i, X i) := by
-  sorry
+  have:=exists_set_singleton_intersect (I:=I) (U:=Σ j,X j) (X:=fun i↦{x:(Σ j,X j)|x.1=i}) (by
+    intro i hi j hj hij
+    rw [Function.onFun_apply,Set.disjoint_iff_forall_ne]
+    intro a ha b hb hab
+    simp at ha
+    simp at hb
+    grind
+  ) (by
+    intro i
+    simp
+  )
+  choose Y hY using this
+  use fun i↦
+    show X i by
+      specialize hY i
+      simp at hY
+      choose i' x hx using hY
+      have:⟨i',x⟩∈Y∩{x|x.fst=i}:=by
+        rw [hx]
+        simp
+      simp at this
+      rw [←this.2]
+      exact x
 
 /-- Exercise 8.4.3 -/
 theorem Function.Injective.inv_surjective {A B:Type} {g: B → A} (hg: Function.Surjective g) :
   ∃ f : A → B, Function.Injective f ∧ Function.RightInverse f g := by
-  sorry
+  let X(a:A):Type:={b|g b=a}
+  have h:∀a,Nonempty (X a):=by
+    intro a
+    choose b hb using hg a
+    use b
+    simp [hb]
+  have hf:=axiom_of_choice h
+  let f:=hf.some
+  use fun a↦f a
+  constructor
+  . intro a b hab
+    simp at hab
+    have ha:=f a |>.2
+    simp only [Set.mem_setOf] at ha
+    have hb:=f b |>.2
+    simp only [Set.mem_setOf] at hb
+    rw [hab] at ha
+    rw [ha] at hb
+    exact hb
+  intro a
+  simp
+  have ha:=f a |>.2
+  simp only [Set.mem_setOf] at ha
+  exact ha
 
 /-- Exercise 8.4.3.  The spirit of the question here is to establish this result directly
 from {name}`Function.Injective.inv_surjective`, avoiding previous results that relied more explicitly
 on the axiom of choice. -/
 theorem axiom_of_choice_from_function_injective_inv_surjective {I: Type} {X: I → Type} (h : ∀ i, Nonempty (X i)) :
   Nonempty (∀ i, X i) := by
-  sorry
+  have:=Function.Injective.inv_surjective (A:=I) (B:=Σ j,X j) (g:=fun x↦x.1) (by
+    intro i
+    use .mk i (h i |>.some)
+  )
+  choose f hf_inj hf_rightInv using this
+  use fun i↦
+    show X i by
+      have:=hf_rightInv i
+      simp at this
+      rw [←this]
+      exact f i |>.2
 
 end Chapter8

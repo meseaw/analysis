@@ -11,7 +11,7 @@ An introduction to mathematical statements.  Showcases some basic tactics and Le
 /- Example A.1.1. What the textbook calls "statements" are objects of type `Prop` in Lean.  Also,
    in Lean we tend to assign "junk" values to expressions that might normally be considered
    undefined, so discussions regarding undefined terms in the textbook should be adjusted
-   accordingly. -/   
+   accordingly. -/
 #check 2+2=4
 #check 2+2=5
 
@@ -39,10 +39,6 @@ example : 4 ≤ 4 := by norm_num
 #check 2 + 3*5
 
 /- This is a statement, not an expression. -/
-#check 2 + 3*5 = 17
-
-#check Prime (30+5)
-
 #check 30+5 ≤ 42-7
 
 /-- Conjunction -/
@@ -194,28 +190,38 @@ example {X Y Z:Prop} (h: [X,Y,Z].TFAE) : X ↔ Y := by
   exact h.out 0 1
 
 /-- Exercise A.1.1.  Fill in the first {syntax term}`sorry` with something reasonable. -/
-example {X Y:Prop} : ¬ ((X ∨ Y) ∧ ¬ (X ∧ Y)) ↔ sorry := by sorry
+example {X Y:Prop} : ¬ ((X ∨ Y) ∧ ¬ (X ∧ Y)) ↔ ¬ (X ∨ Y) ∨ (X ∧ Y) := by tauto
 
 /-- Exercise A.1.2.  Fill in the first {syntax term}`sorry` with something reasonable. -/
-example {X Y:Prop} : ¬ (X ↔ Y) ↔ sorry := by sorry
+example {X Y:Prop} : ¬ (X ↔ Y) ↔ ¬ ((X → Y) ∧ (Y → X)) := by tauto
 
 /-- Exercise A.1.3. -/
 def Exercise_A_1_3 : Decidable (∀ (X Y: Prop), (X → Y) → (¬X → ¬ Y) → (X ↔ Y)) := by
   --the first line of this construction should be either `apply isTrue` or `apply isFalse`,
-  --depending on whether you believe the given statement to be true or false. 
-  sorry
+  --depending on whether you believe the given statement to be true or false.
+  apply isTrue
+  tauto
 
 /-- Exercise A.1.4. -/
 def Exercise_A_1_4 : Decidable (∀ (X Y: Prop), (X → Y) → (¬Y → ¬ X) → (X ↔ Y)) := by
   -- the first line of this construction should be either `apply isTrue` or `apply isFalse`.
-  sorry
+  apply isFalse
+  intro h
+  specialize h False True
+  contradiction
 
 /-- Exercise A.1.5. -/
 def Exercise_A_1_5 : Decidable (∀ (X Y Z: Prop), (X ↔ Y) → (Y ↔ Z) → [X,Y,Z].TFAE) := by
   -- the first line of this construction should be either `apply isTrue` or `apply isFalse`.
-  sorry
+  apply isTrue
+  intro X Y Z hXY hYZ
+  have hXZ : X ↔ Z := Iff.trans hXY hYZ
+  tfae_finish
 
 /-- Exercise A.1.6. -/
 def Exercise_A_1_6 : Decidable (∀ (X Y Z: Prop), (X → Y) → (Y → Z) → (Z → X) → [X,Y,Z].TFAE) := by
   -- the first line of this construction should be either `apply isTrue` or `apply isFalse`.
-  sorry
+  apply isTrue
+  intro X Y Z hXY hYZ hZX
+  have hXZ : X → Z := fun x => hYZ (hXY x)
+  tfae_finish

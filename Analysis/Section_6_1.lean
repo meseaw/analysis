@@ -165,10 +165,43 @@ instance Chapter5.Sequence.inst_coe_sequence : Coe Chapter5.Sequence Sequence wh
 theorem Chapter5.coe_sequence_eval (a: Chapter5.Sequence) (n:ℤ) : (a:Sequence) n = (a n:ℝ) := rfl
 
 theorem Sequence.is_steady_of_rat (ε:ℚ) (a: Chapter5.Sequence) :
-    ε.Steady a ↔ (ε:ℝ).Steady (a:Sequence) := by sorry
+    ε.Steady a ↔ (ε:ℝ).Steady (a:Sequence) := by
+  constructor
+  . intro h x hx y hy
+    simp at hx hy
+    have:=h x hx y hy
+    simp [Rat.Close] at this
+    simp [dist,←Rat.cast_sub,←Rat.cast_abs]
+    exact this
+  intro h x hx y hy
+  have:=h x (by simp [hx]) y (by simp [hy])
+  simp [dist,←Rat.cast_sub,←Rat.cast_abs] at this
+  exact this
 
 theorem Sequence.is_eventuallySteady_of_rat (ε:ℚ) (a: Chapter5.Sequence) :
-    ε.EventuallySteady a ↔ (ε:ℝ).EventuallySteady (a:Sequence) := by sorry
+    ε.EventuallySteady a ↔ (ε:ℝ).EventuallySteady (a:Sequence) := by
+  constructor
+  . intro h
+    choose N hN using h
+    use N
+    simp [hN]
+    intro x hx y hy
+    simp at hx hy
+    simp [hx,hy,dist,←Rat.cast_sub,←Rat.cast_abs]
+    have:=hN.2 x (by simp [hx]) y (by simp [hy])
+    simp [hx,hy] at this
+    exact this
+  intro h
+  choose N hN using h
+  use N
+  simp at hN
+  simp [hN]
+  intro x hx y hy
+  simp at hx hy
+  have hN:=hN.2 x (by simp [hx]) y (by simp [hy])
+  simp [hx,hy,dist,←Rat.cast_sub,←Rat.cast_abs] at hN
+  simp [hx,hy]
+  exact hN
 
 /-- Proposition 6.1.4 -/
 theorem Sequence.isCauchy_of_rat (a: Chapter5.Sequence) : a.IsCauchy ↔ (a:Sequence).IsCauchy := by
@@ -229,7 +262,30 @@ theorem Sequence.tendsTo_def (a:Sequence) (L:ℝ) :
 
 /-- Exercise 6.1.2 -/
 theorem Sequence.tendsTo_iff (a:Sequence) (L:ℝ) :
-  a.TendsTo L ↔ ∀ ε > 0, ∃ N, ∀ n ≥ N, |a n - L| ≤ ε := by sorry
+  a.TendsTo L ↔ ∀ ε > 0, ∃ N, ∀ n ≥ N, |a n - L| ≤ ε := by
+  rw [tendsTo_def]
+  constructor
+  . intro h ε hε
+    have h:=h ε hε
+    choose N hN using h
+    simp at hN
+    use N
+    intro n hn
+    have hn':=le_trans hN.1 hn
+    have:=hN.2 n (by simp [hn,hn'])
+    simp [hn,hn'] at this
+    exact this
+  intro h ε hε
+  have h:=h ε hε
+  choose N hN using h
+  simp at hN
+  use max N a.m
+  simp
+  intro n hn
+  simp at hn
+  have:=hN n hn.1
+  simp [hn]
+  exact this
 
 noncomputable def seq_6_1_6 : Sequence := (fun (n:ℕ) ↦ 1-(10:ℝ)^(-(n:ℤ)-1):Sequence)
 
@@ -251,10 +307,46 @@ example : ¬ (0.01:ℝ).CloseSeq seq_6_1_6 1 := by
   intro h; specialize h 0 (by positivity); simp [seq_6_1_6] at h; norm_num at h
 
 /-- Examples 6.1.6 (0.01 eventually close) -/
-example : (0.01:ℝ).EventuallyClose seq_6_1_6 1 := by sorry
+example : (0.01:ℝ).EventuallyClose seq_6_1_6 1 := by
+  use 1
+  simp [seq_6_1_6]
+  intro n hn
+  simp at hn
+  simp [hn,show 0≤n by linarith]
+  rw [show (0.01:ℝ)=(10:ℝ)^(-2:ℤ) by norm_num]
+  gcongr <;> grind
 
 /-- Examples 6.1.6 (tends to 1) -/
-example : seq_6_1_6.TendsTo 1 := by sorry
+example : seq_6_1_6.TendsTo 1 := by
+  rw [Sequence.tendsTo_def]
+  intro ε hε
+  choose N hN using exists_nat_gt (1/ε)
+  field_simp at hN
+  use N
+  simp [seq_6_1_6]
+  intro n hn
+  simp at hn
+  have:n≥0:=by linarith
+  lift n to ℕ using this
+  simp at hn
+  simp [hn]
+  rw [show -(n:ℤ)-1=-(n+1:ℕ) by simp; ring,zpow_neg]
+  field_simp
+  rw [zpow_natCast]
+  have:(10:ℝ)^(n+1)≥N:=by
+    have:10^(n+1)≥N:=by
+      have:∀N,10^(N+1)≥N:=by
+        intro N
+        induction N with
+        | zero=>simp
+        | succ N ih=>
+          rw [pow_succ]
+          grind
+      have:=this N
+      have:10^(n+1)≥10^(N+1):=by gcongr; simp
+      linarith
+    exact_mod_cast this
+  nlinarith
 
 /-- Proposition 6.1.7 (Uniqueness of limits) -/
 theorem Sequence.tendsTo_unique (a:Sequence) {L L':ℝ} (h:L ≠ L') :
@@ -338,20 +430,84 @@ theorem Sequence.lim_harmonic :
 
 /-- Proposition 6.1.12 / Exercise 6.1.5 -/
 theorem Sequence.IsCauchy.convergent {a:Sequence} (h:a.Convergent) : a.IsCauchy := by
-  sorry
+  choose L hL using h
+  intro ε hε
+  have hL:=hL (ε/2) (by simp [hε])
+  choose N hN using hL
+  use N
+  simp [hN]
+  intro x hx y hy
+  simp at hx hy
+  simp [hx,hy,dist]
+  have hxL:=hN.2 x (by simp [hx])
+  have hyL:=hN.2 y (by simp [hy])
+  simp [hx,hy,dist] at hxL hyL
+  rw [abs_sub_comm] at hyL
+  have:=abs_add_le (a.seq x-L) (L-a.seq y)
+  simp at this
+  linarith
 
 /-- Example 6.1.13 (not eventually steady) -/
-example : ¬ (0.1:ℝ).EventuallySteady ((fun n ↦ (-1:ℝ)^n):Sequence) := by sorry
+lemma example_6_1_13 : ¬ (0.1:ℝ).EventuallySteady ((fun n ↦ (-1:ℝ)^n):Sequence) := by
+  intro h
+  choose N hN using h
+  simp at hN
+  lift N to ℕ using hN.1
+  have:=hN.2 N (by simp) (N+1) (by simp)
+  simp [show 0≤(N:ℤ)+1 by linarith,dist] at this
+  by_cases h:Even N
+  . simp [h] at this
+    norm_num at this
+  simp at h
+  simp [h] at this
+  norm_num at this
 
 /-- Example 6.1.13 (not Cauchy) -/
-example : ¬ ((fun n ↦ (-1:ℝ)^n):Sequence).IsCauchy := by sorry
+lemma example_6_1_13' : ¬ ((fun n ↦ (-1:ℝ)^n):Sequence).IsCauchy := by
+  intro h
+  have:=h 0.1 (by linarith)
+  exact example_6_1_13 this
 
 /-- Example 6.1.13 (not convergent) -/
-example : ¬ ((fun n ↦ (-1:ℝ)^n):Sequence).Convergent := by sorry
+lemma example_6_1_13_divergent : ¬ ((fun n ↦ (-1:ℝ)^n):Sequence).Convergent := by
+  intro h
+  have:=Sequence.IsCauchy.convergent h
+  exact example_6_1_13' this
 
 /-- Proposition 6.1.15 / Exercise 6.1.6 (Formal limits are genuine limits) -/
 theorem Sequence.lim_eq_LIM {a:ℕ → ℚ} (h: (a:Chapter5.Sequence).IsCauchy) :
-    ((a:Chapter5.Sequence):Sequence).TendsTo (Chapter5.Real.equivR (Chapter5.LIM a)) := by sorry
+    ((a:Chapter5.Sequence):Sequence).TendsTo (Chapter5.Real.equivR (Chapter5.LIM a)) := by
+  intro ε hε
+  have:=Chapter5.Sequence.difference_approaches_zero h
+  choose ε' hε' using exists_rat_btwn hε
+  have:=this ε' (mod_cast hε'.1)
+  choose N hN using this
+  use N
+  constructor
+  . simp
+  intro n hn
+  simp at hn
+  lift n to ℕ using (by linarith)
+  simp at hn
+  have hN:=hN n hn
+  rw [abs_sub_comm,abs_le] at hN
+  simp only [Chapter5.Sequence.n0_coe, Nat.cast_nonneg, sup_of_le_right, ge_iff_le, Nat.cast_le, hn,
+    ↓reduceDIte, Chapter5.Sequence.eval_coe_at_int, ↓reduceIte, Int.toNat_natCast,dist]
+  rw [abs_le]
+  constructor
+  . have hN:=hN.1
+    rw [←Chapter5.Real.equivR_ratCast,←Chapter5.Real.equivR_sub]
+    have:(-ε':ℚ)≤Chapter5.Real.equivR (a n-Chapter5.LIM a):=by
+      rw [←Chapter5.Real.equivR_ratCast,Chapter5.Real.equivR_le,show (-ε':ℚ)=-(ε':Chapter5.Real) by simp]
+      exact hN
+    rw [show (-ε':ℚ)=-(ε':ℝ) by simp] at this
+    linarith
+  have hN:=hN.2
+  rw [←Chapter5.Real.equivR_ratCast,←Chapter5.Real.equivR_sub]
+  have:Chapter5.Real.equivR (a n-Chapter5.LIM a)≤ε':=by
+    rw [←Chapter5.Real.equivR_ratCast,Chapter5.Real.equivR_le]
+    exact hN
+  linarith
 
 /-- Definition 6.1.16 (BoundedBy) -/
 abbrev Sequence.BoundedBy (a:Sequence) (M:ℝ) : Prop :=
@@ -368,18 +524,80 @@ abbrev Sequence.IsBounded (a:Sequence) : Prop := ∃ M ≥ 0, a.BoundedBy M
 lemma Sequence.isBounded_def (a:Sequence) :
   a.IsBounded ↔ ∃ M ≥ 0, a.BoundedBy M := by rfl
 
+def Sequence.prefix_max (a:Sequence):ℕ→ℝ
+| 0=>
+  abs a.seq (a.m+0)
+| n+1=>
+  max (abs a.seq (a.m+n+1)) (prefix_max a n)
+
+lemma Sequence.prefix_max_ge (a:Sequence) (n:ℕ):∀i≤n,(prefix_max a n)≥abs a.seq (a.m+i):=by
+  induction n with
+  | zero=>
+    simp [prefix_max]
+  | succ n ih=>
+    intro i hi
+    simp [prefix_max]
+    by_cases h:i=n+1
+    . left
+      rw [h,add_assoc,show ((n+1:ℕ):ℤ)=(n:ℤ)+1 by norm_num]
+    right
+    exact ih i (by omega)
+
 theorem Sequence.bounded_of_cauchy {a:Sequence} (h: a.IsCauchy) : a.IsBounded := by
-  sorry
+  have h:=h 1 (by simp)
+  choose N hN using h
+  have:N-a.m≥0:=by linarith
+  have hi:=Int.toNat_of_nonneg this
+  set i:=(N-a.m).toNat
+  use (prefix_max a i)+1
+  constructor
+  . have:=prefix_max_ge a i 0 (by omega)
+    simp at this
+    grind
+  intro n
+  by_cases hn:n≥N
+  . have hn':=le_trans hN.1 hn
+    have:=hN.2 N (by simp [hN]) n (by simp [hn,hn'])
+    simp [hN,hn,dist] at this
+    have:=prefix_max_ge a i i (by omega)
+    simp [hi] at this
+    grind
+  simp at hn
+  by_cases h:n≥a.m
+  . have:n-a.m≥0:=by linarith
+    have hj:=Int.toNat_of_nonneg this
+    set j:=(n-a.m).toNat
+    have:=prefix_max_ge a i j (by linarith)
+    simp [hj] at this
+    linarith
+  simp at h
+  have:=a.vanish _ h
+  rw [this]
+  simp
+  have:=prefix_max_ge a i 0 (by omega)
+  simp at this
+  grind
 
 /-- Corollary 6.1.17 -/
 theorem Sequence.bounded_of_convergent {a:Sequence} (h: a.Convergent) : a.IsBounded := by
-  sorry
+  have:=IsCauchy.convergent h
+  exact bounded_of_cauchy this
 
 /-- Example 6.1.18 (not bounded) -/
-example : ¬ ((fun (n:ℕ) ↦ (n+1:ℝ)):Sequence).IsBounded := by sorry
+lemma example_6_1_18 : ¬ ((fun (n:ℕ) ↦ (n+1:ℝ)):Sequence).IsBounded := by
+  intro h
+  choose M hM using h
+  choose N hN using exists_nat_ge M
+  have:=hM.2 N
+  simp at this
+  rw [abs_of_nonneg (by linarith)] at this
+  linarith
 
 /-- Example 6.1.18 (not convergent) -/
-example : ¬ ((fun (n:ℕ) ↦ (n+1:ℝ)):Sequence).Convergent := by sorry
+example : ¬ ((fun (n:ℕ) ↦ (n+1:ℝ)):Sequence).Convergent := by
+  intro h
+  have:=Sequence.bounded_of_convergent h
+  exact example_6_1_18 this
 
 instance Sequence.inst_add : Add Sequence where
   add a b := {
@@ -397,13 +615,40 @@ theorem Sequence.add_coe (a b: ℕ → ℝ) : (a:Sequence) + (b:Sequence) = (fun
 
 /-- Theorem 6.1.19(a) (limit laws).  The {name}`Sequence.TendsTo` version is more usable than the {name}`lim` version
     in applications. -/
-theorem Sequence.tendsTo_add {a b:Sequence} {L M:ℝ} (ha: a.TendsTo L) (hb: b.TendsTo M) :
-  (a+b).TendsTo (L+M) := by
-  sorry
+theorem Sequence.tendsTo_add {a b:Sequence} {X Y:ℝ} (ha: a.TendsTo X) (hb: b.TendsTo Y) :
+  (a+b).TendsTo (X+Y) := by
+  intro ε hε
+  have ha:=ha (ε/2) (by simp [hε])
+  choose N hN using ha
+  have hb:=hb (ε/2) (by simp [hε])
+  choose M hM using hb
+  use max N M
+  constructor
+  . simp
+    have:(a+b).m=min a.m b.m:=by rfl
+    rw [this]
+    simp [hN]
+  intro n hn
+  simp at hn
+  have hna:n≥a.m:=by linarith
+  have hnb:n≥b.m:=by linarith
+  have hN:=hN.2 n (by simp [hn,hna])
+  have hM:=hM.2 n (by simp [hn,hnb])
+  simp [hn,dist]
+  simp [hn,hna,hnb,dist] at hN hM
+  have:=abs_add_le (a.seq n-X) (b.seq n-Y)
+  ring_nf at this ⊢
+  linarith
 
 theorem Sequence.lim_add {a b:Sequence} (ha: a.Convergent) (hb: b.Convergent) :
   (a + b).Convergent ∧ lim (a + b) = lim a + lim b := by
-  sorry
+  choose X hX using ha
+  choose Y hY using hb
+  have hab:=tendsTo_add hX hY
+  have ha:=lim_eq.mp hX
+  have hb:=lim_eq.mp hY
+  have hab:=lim_eq.mp hab
+  simp [hab,ha,hb]
 
 instance Sequence.inst_mul : Mul Sequence where
   mul a b := {
@@ -421,13 +666,55 @@ theorem Sequence.mul_coe (a b: ℕ → ℝ) : (a:Sequence) * (b:Sequence) = (fun
 
 /-- Theorem 6.1.19(b) (limit laws).  The {name}`Sequence.TendsTo` version is more usable than the {name}`lim` version
     in applications. -/
-theorem Sequence.tendsTo_mul {a b:Sequence} {L M:ℝ} (ha: a.TendsTo L) (hb: b.TendsTo M) :
-    (a * b).TendsTo (L * M) := by
-  sorry
+theorem Sequence.tendsTo_mul {a b:Sequence} {X Y:ℝ} (ha: a.TendsTo X) (hb: b.TendsTo Y) :
+    (a * b).TendsTo (X * Y) := by
+  choose V hV using bounded_of_convergent <| lim_eq.mp hb |>.1
+  intro ε hε
+  have ha:=ha (ε/(2*(V+1))) (by simp [hε]; linarith)
+  choose N hN using ha
+  have hb:=hb (ε/(2*(|X|+1))) (by simp [hε]; have:=abs_nonneg X; linarith)
+  choose M hM using hb
+  use max N M
+  constructor
+  . simp
+    have:(a*b).m=min a.m b.m:=rfl
+    rw [this]
+    simp [hN]
+  intro n hn
+  simp at hn
+  simp [hn,dist]
+  have:n≥a.m:=by linarith
+  have hN:=hN.2 n (by simp [hn,this])
+  simp [hn,this,dist] at hN
+  have:n≥b.m:=by linarith
+  have hM:=hM.2 n (by simp [hn,this])
+  simp [hn,this,dist] at hM
+  have hV:=hV.2 n
+  have:|a.seq n*b.seq n-X*b.seq n|≤ε/2:=by
+    have:V+1>0:=by linarith
+    field_simp at hN ⊢
+    rw [abs_mul,←mul_assoc,mul_comm 2]
+    have:|b.seq n|<V+1:=by linarith
+    have:(|a.seq n-X|)*2≥0:=by simp
+    nlinarith
+  have:|X*b.seq n-X*Y|≤ε/2:=by
+    field_simp at hM ⊢
+    rw [abs_mul,←mul_assoc,mul_comm 2]
+    have:(|b.seq n-Y|)*2≥0:=by simp
+    nlinarith
+  have:=abs_add_le (a.seq n*b.seq n-X*b.seq n) (X*b.seq n-X*Y)
+  simp at this
+  linarith
 
 theorem Sequence.lim_mul {a b:Sequence} (ha: a.Convergent) (hb: b.Convergent) :
     (a * b).Convergent ∧ lim (a * b) = lim a * lim b := by
-  sorry
+  choose X hX using ha
+  choose Y hY using hb
+  have hab:=tendsTo_mul hX hY
+  have ha:=lim_eq.mp hX
+  have hb:=lim_eq.mp hY
+  have hab:=lim_eq.mp hab
+  simp [hab,ha,hb]
 
 
 instance Sequence.inst_smul : SMul ℝ Sequence where
@@ -448,11 +735,37 @@ theorem Sequence.smul_coe (c:ℝ) (a:ℕ → ℝ) : (c • (a:Sequence)) = (fun 
     in applications. -/
 theorem Sequence.tendsTo_smul (c:ℝ) {a:Sequence} {L:ℝ} (ha: a.TendsTo L) :
     (c • a).TendsTo (c * L) := by
-  sorry
+  by_cases hc:c=0
+  . rw [hc]
+    intro ε hε
+    use a.m
+    rw [show ((0:ℝ)•a).m=a.m by rfl]
+    simp
+    intro n hn
+    simp [hε.le]
+  intro ε hε
+  have ha:=ha (ε/|c|) (by simp [hε,hc])
+  choose N hN using ha
+  use N
+  rw [show (c•a).m=a.m by rfl]
+  simp [hN]
+  intro n hn
+  simp at hn
+  have:n≥a.m:=by linarith
+  have hN:=hN.2 n (by simp [hn,this])
+  simp [hn,this,dist] at hN
+  field_simp at hN
+  simp [hn,dist]
+  rw [←mul_sub,abs_mul,mul_comm]
+  exact hN
 
 theorem Sequence.lim_smul (c:ℝ) {a:Sequence} (ha: a.Convergent) :
     (c • a).Convergent ∧ lim (c • a) = c * lim a := by
-  sorry
+  choose X hX using ha
+  have hc:=tendsTo_smul c hX
+  have ha:=lim_eq.mp hX
+  have hc:=lim_eq.mp hc
+  simp [hc,ha]
 
 instance Sequence.inst_sub : Sub Sequence where
   sub a b := {
@@ -470,13 +783,41 @@ theorem Sequence.sub_coe (a b: ℕ → ℝ) : (a:Sequence) - (b:Sequence) = (fun
 
 /-- Theorem 6.1.19(d) (limit laws).  The {name}`Sequence.TendsTo` version is more usable than the {name}`lim` version
     in applications. -/
-theorem Sequence.tendsTo_sub {a b:Sequence} {L M:ℝ} (ha: a.TendsTo L) (hb: b.TendsTo M) :
-    (a - b).TendsTo (L - M) := by
-  sorry
+theorem Sequence.tendsTo_sub {a b:Sequence} {X Y:ℝ} (ha: a.TendsTo X) (hb: b.TendsTo Y) :
+    (a - b).TendsTo (X - Y) := by
+  intro ε hε
+  have ha:=ha (ε/2) (by simp [hε])
+  choose N hN using ha
+  have hb:=hb (ε/2) (by simp [hε])
+  choose M hM using hb
+  use max N M
+  constructor
+  . simp
+    have:(a-b).m=min a.m b.m:=by rfl
+    rw [this]
+    simp [hN]
+  intro n hn
+  simp at hn
+  have hna:n≥a.m:=by linarith
+  have hnb:n≥b.m:=by linarith
+  have hN:=hN.2 n (by simp [hn,hna])
+  have hM:=hM.2 n (by simp [hn,hnb])
+  simp [hn,dist]
+  simp [hn,hna,hnb,dist] at hN hM
+  rw [abs_sub_comm] at hM
+  have:=abs_add_le (a.seq n-X) (Y-b.seq n)
+  ring_nf at this ⊢
+  linarith
 
 theorem Sequence.LIM_sub {a b:Sequence} (ha: a.Convergent) (hb: b.Convergent) :
     (a - b).Convergent ∧ lim (a - b) = lim a - lim b := by
-  sorry
+  choose X hX using ha
+  choose Y hY using hb
+  have hab:=tendsTo_sub hX hY
+  have ha:=lim_eq.mp hX
+  have hb:=lim_eq.mp hY
+  have hab:=lim_eq.mp hab
+  simp [hab,ha,hb]
 
 noncomputable instance Sequence.inst_inv : Inv Sequence where
   inv a := {
@@ -496,11 +837,42 @@ theorem Sequence.inv_coe (a: ℕ → ℝ) : (a:Sequence)⁻¹ = (fun n ↦ (a n)
     in applications. -/
 theorem Sequence.tendsTo_inv {a:Sequence} {L:ℝ} (ha: a.TendsTo L) (hnon: L ≠ 0) :
     (a⁻¹).TendsTo (L⁻¹) := by
-  sorry
+  intro ε hε
+  have hL:|L| >0:=by simp [hnon]
+  have ha:=ha (min (|L|/2) ((ε*|L| * |L|)/2) ) (by simp [hnon,hε])
+  choose N hN using ha
+  use N
+  rw [show a⁻¹.m=a.m by rfl]
+  simp [hN]
+  intro n hn
+  simp at hn
+  have:n≥a.m:=by linarith
+  have hN:=hN.2 n (by simp [hn,this])
+  simp [hn,this,dist] at hN
+  have h:|a.seq n|≥|L|/2:=by grind
+  have:|a.seq n| >0:=by linarith
+  simp at this
+  simp [hn,dist]
+  have:(a.seq n)⁻¹-L⁻¹=(L-a.seq n)/((a.seq n)*L):=by field_simp
+  rw [this,abs_div,abs_sub_comm,abs_mul]
+  have hN:=hN.2
+  have:|a.seq n-L|/(|a.seq n| * |L|)≤|a.seq n-L|/(|L|/2 * |L|):=by
+    field_simp at h ⊢
+    have:=abs_nonneg (a.seq n-L)
+    nlinarith
+  have:|a.seq n-L|/(|L|/2 * |L|)≤ε:=by
+    field_simp at hN ⊢
+    exact hN
+  linarith
 
 theorem Sequence.lim_inv {a:Sequence} (ha: a.Convergent) (hnon: lim a ≠ 0) :
   (a⁻¹).Convergent ∧ lim (a⁻¹) = (lim a)⁻¹ := by
-  sorry
+  choose X hX using ha
+  have ha:=lim_eq.mp hX
+  rw [ha.2] at hnon
+  have hc:=tendsTo_inv hX hnon
+  have hc:=lim_eq.mp hc
+  simp [hc,ha]
 
 noncomputable instance Sequence.inst_div : Div Sequence where
   div a b := {
@@ -518,13 +890,29 @@ theorem Sequence.div_coe (a b: ℕ → ℝ) : (a:Sequence) / (b:Sequence) = (fun
 
 /-- Theorem 6.1.19(f) (limit laws).  The {name}`Sequence.TendsTo` version is more usable than the {name}`lim` version
     in applications. -/
-theorem Sequence.tendsTo_div {a b:Sequence} {L M:ℝ} (ha: a.TendsTo L) (hb: b.TendsTo M) (hnon: M ≠ 0) :
-    (a / b).TendsTo (L / M) := by
-  sorry
+theorem Sequence.tendsTo_div {a b:Sequence} {X Y:ℝ} (ha: a.TendsTo X) (hb: b.TendsTo Y) (hnon: Y ≠ 0) :
+    (a / b).TendsTo (X / Y) := by
+  have:=tendsTo_inv hb hnon
+  have h:=tendsTo_mul ha this
+  field_simp at h
+  have:a/b=a*b⁻¹:=by
+    ext n
+    . rfl
+    simp
+    field_simp
+  rw [this]
+  exact h
 
 theorem Sequence.lim_div {a b:Sequence} (ha: a.Convergent) (hb: b.Convergent) (hnon: lim b ≠ 0) :
   (a / b).Convergent ∧ lim (a / b) = lim a / lim b := by
-  sorry
+  choose X hX using ha
+  choose Y hY using hb
+  have ha:=lim_eq.mp hX
+  have hb:=lim_eq.mp hY
+  rw [hb.2] at hnon
+  have hab:=tendsTo_div hX hY hnon
+  have hab:=lim_eq.mp hab
+  simp [hab,ha,hb]
 
 instance Sequence.inst_max : Max Sequence where
   max a b := {
@@ -542,13 +930,92 @@ theorem Sequence.max_coe (a b: ℕ → ℝ) : (a:Sequence) ⊔ (b:Sequence) = (f
 
 /-- Theorem 6.1.19(g) (limit laws).  The {name}`Sequence.TendsTo` version is more usable than the {name}`lim` version
     in applications. -/
-theorem Sequence.tendsTo_max {a b:Sequence} {L M:ℝ} (ha: a.TendsTo L) (hb: b.TendsTo M) :
-    (max a b).TendsTo (max L M) := by
-  sorry
+theorem Sequence.tendsTo_max {a b:Sequence} {X Y:ℝ} (ha: a.TendsTo X) (hb: b.TendsTo Y) :
+    (max a b).TendsTo (max X Y) := by
+  rcases lt_trichotomy X Y with h|h|h
+  . have:max X Y=Y:=by simp [h.le]
+    rw [this]
+    intro ε hε
+    have ha:=ha (min ε ((Y-X)/2)) (by simp [hε,h])
+    choose N hN using ha
+    have hb:=hb (min ε ((Y-X)/2)) (by simp [hε,h])
+    choose M hM using hb
+    use max N M
+    constructor
+    . simp
+      have:(max a b).m=min a.m b.m:=rfl
+      rw [this]
+      simp [hN]
+    intro n hn
+    simp at hn
+    have:n≥a.m:=by linarith
+    have hN:=hN.2 n (by simp [hn,this])
+    simp [hn,this,dist] at hN
+    have:n≥b.m:=by linarith
+    have hM:=hM.2 n (by simp [hn,this])
+    simp [hn,this,dist] at hM
+    have han:a.seq n≤Y-(Y-X)/2:=by grind
+    have hbn:b.seq n≥Y-(Y-X)/2:=by grind
+    have hba:=le_trans han hbn
+    simp [hn,dist,hba,hM]
+  . rw [h]
+    simp
+    intro ε hε
+    have ha:=ha ε hε
+    choose N hN using ha
+    have hb:=hb ε hε
+    choose M hM using hb
+    use max N M
+    constructor
+    . simp
+      have:(max a b).m=min a.m b.m:=rfl
+      rw [this]
+      simp [hN]
+    intro n hn
+    simp at hn
+    have:n≥a.m:=by linarith
+    have hN:=hN.2 n (by simp [hn,this])
+    simp [hn,this,dist] at hN
+    have:n≥b.m:=by linarith
+    have hM:=hM.2 n (by simp [hn,this])
+    simp [hn,this,dist] at hM
+    simp [hn,dist]
+    grind
+  . have:max X Y=X:=by simp [h.le]
+    rw [this]
+    intro ε hε
+    have ha:=ha (min ε ((X-Y)/2)) (by simp [hε,h])
+    choose N hN using ha
+    have hb:=hb (min ε ((X-Y)/2)) (by simp [hε,h])
+    choose M hM using hb
+    use max N M
+    constructor
+    . simp
+      have:(max a b).m=min a.m b.m:=rfl
+      rw [this]
+      simp [hN]
+    intro n hn
+    simp at hn
+    have:n≥a.m:=by linarith
+    have hN:=hN.2 n (by simp [hn,this])
+    simp [hn,this,dist] at hN
+    have:n≥b.m:=by linarith
+    have hM:=hM.2 n (by simp [hn,this])
+    simp [hn,this,dist] at hM
+    have han:a.seq n≥X-(X-Y)/2:=by grind
+    have hbn:b.seq n≤X-(X-Y)/2:=by grind
+    have hba:=le_trans hbn han
+    simp [hn,dist,hba,hN]
 
 theorem Sequence.lim_max {a b:Sequence} (ha: a.Convergent) (hb: b.Convergent) :
     (max a b).Convergent ∧ lim (max a b) = max (lim a) (lim b) := by
-  sorry
+  choose X hX using ha
+  choose Y hY using hb
+  have hab:=tendsTo_max hX hY
+  have ha:=lim_eq.mp hX
+  have hb:=lim_eq.mp hY
+  have hab:=lim_eq.mp hab
+  simp [hab,ha,hb]
 
 instance Sequence.inst_min : Min Sequence where
   min a b := {
@@ -565,32 +1032,202 @@ theorem Sequence.min_coe (a b: ℕ → ℝ) : (a:Sequence) ⊓ (b:Sequence) = (f
   by_cases h:n ≥ 0 <;> simp [h]
 
 /-- Theorem 6.1.19(h) (limit laws) -/
-theorem Sequence.tendsTo_min {a b:Sequence} {L M:ℝ} (ha: a.TendsTo L) (hb: b.TendsTo M) :
-    (min a b).TendsTo (min L M) := by
-  sorry
+theorem Sequence.tendsTo_min {a b:Sequence} {X Y:ℝ} (ha: a.TendsTo X) (hb: b.TendsTo Y) :
+    (min a b).TendsTo (min X Y) := by
+  rcases lt_trichotomy X Y with h|h|h
+  . have:min X Y=X:=by simp [h.le]
+    rw [this]
+    intro ε hε
+    have ha:=ha (min ε ((Y-X)/2)) (by simp [hε,h])
+    choose N hN using ha
+    have hb:=hb (min ε ((Y-X)/2)) (by simp [hε,h])
+    choose M hM using hb
+    use max N M
+    constructor
+    . simp
+      have:(min a b).m=min a.m b.m:=rfl
+      rw [this]
+      simp [hN]
+    intro n hn
+    simp at hn
+    have:n≥a.m:=by linarith
+    have hN:=hN.2 n (by simp [hn,this])
+    simp [hn,this,dist] at hN
+    have:n≥b.m:=by linarith
+    have hM:=hM.2 n (by simp [hn,this])
+    simp [hn,this,dist] at hM
+    have han:a.seq n≤Y-(Y-X)/2:=by grind
+    have hbn:b.seq n≥Y-(Y-X)/2:=by grind
+    have hba:=le_trans han hbn
+    simp [hn,dist,hba,hN]
+  . rw [h]
+    simp
+    intro ε hε
+    have ha:=ha ε hε
+    choose N hN using ha
+    have hb:=hb ε hε
+    choose M hM using hb
+    use max N M
+    constructor
+    . simp
+      have:(min a b).m=min a.m b.m:=rfl
+      rw [this]
+      simp [hN]
+    intro n hn
+    simp at hn
+    have:n≥a.m:=by linarith
+    have hN:=hN.2 n (by simp [hn,this])
+    simp [hn,this,dist] at hN
+    have:n≥b.m:=by linarith
+    have hM:=hM.2 n (by simp [hn,this])
+    simp [hn,this,dist] at hM
+    simp [hn,dist]
+    grind
+  . have:min X Y=Y:=by simp [h.le]
+    rw [this]
+    intro ε hε
+    have ha:=ha (min ε ((X-Y)/2)) (by simp [hε,h])
+    choose N hN using ha
+    have hb:=hb (min ε ((X-Y)/2)) (by simp [hε,h])
+    choose M hM using hb
+    use max N M
+    constructor
+    . simp
+      have:(min a b).m=min a.m b.m:=rfl
+      rw [this]
+      simp [hN]
+    intro n hn
+    simp at hn
+    have:n≥a.m:=by linarith
+    have hN:=hN.2 n (by simp [hn,this])
+    simp [hn,this,dist] at hN
+    have:n≥b.m:=by linarith
+    have hM:=hM.2 n (by simp [hn,this])
+    simp [hn,this,dist] at hM
+    have han:a.seq n≥X-(X-Y)/2:=by grind
+    have hbn:b.seq n≤X-(X-Y)/2:=by grind
+    have hba:=le_trans hbn han
+    simp [hn,dist,hba,hM]
 
 theorem Sequence.lim_min {a b:Sequence} (ha: a.Convergent) (hb: b.Convergent) :
     (min a b).Convergent ∧ lim (min a b) = min (lim a) (lim b) := by
-  sorry
+  choose X hX using ha
+  choose Y hY using hb
+  have hab:=tendsTo_min hX hY
+  have ha:=lim_eq.mp hX
+  have hb:=lim_eq.mp hY
+  have hab:=lim_eq.mp hab
+  simp [hab,ha,hb]
 
 /-- Exercise 6.1.1 -/
 theorem Sequence.mono_if {a: ℕ → ℝ} (ha: ∀ n, a (n+1) > a n) {n m:ℕ} (hnm: m > n) : a m > a n := by
-  sorry
+  have:∀i>0,a (n+i)>a n:=by
+    intro i
+    induction i with
+    | zero=>simp
+    | succ i ih=>
+      intro _
+      by_cases h:i>0
+      . have ih:=ih h
+        have:=ha (n+i)
+        rw [←add_assoc]
+        linarith
+      have h:i=0:=by omega
+      rw [h]
+      simp
+      exact ha n
+  have:=this (m-n)
+  simp [hnm,hnm.le] at this
+  exact this
 
 /-- Exercise 6.1.3 -/
 theorem Sequence.tendsTo_of_from {a: Sequence} {c:ℝ} (m:ℤ) :
     a.TendsTo c ↔ (a.from m).TendsTo c := by
-  sorry
+  constructor
+  . intro h ε hε
+    have h:=h ε hε
+    choose N hN using h
+    use max N m
+    constructor
+    . simp [hN]
+      grind
+    intro n hn
+    simp at hn
+    simp [hn]
+    have hN:=hN.2 n (by simp [hn])
+    simp [hn] at hN
+    exact hN
+  intro h ε hε
+  have h:=h ε hε
+  choose N hN using h
+  simp at hN
+  use N
+  simp [hN]
+  intro n hn
+  simp at hn
+  simp [hn]
+  have hmn:m≤n:=by linarith
+  have:=hN.2 n (by simp [hn,hmn])
+  simp [hn,hmn] at this
+  exact this
 
 /-- Exercise 6.1.4 -/
 theorem Sequence.tendsTo_of_shift {a: Sequence} {c:ℝ} (k:ℕ) :
     a.TendsTo c ↔ (Sequence.mk' a.m (fun n : {n // n ≥ a.m} ↦ a (n+k))).TendsTo c := by
-  sorry
+  constructor
+  . intro h ε hε
+    have h:=h ε hε
+    choose N hN using h
+    use N
+    constructor
+    . simp
+      linarith
+    intro n hn
+    simp at hn
+    simp [hn]
+    have hnk:n + ↑k ≥ (a.from N).m:=by simp; grind
+    have:=hN.2 (n+k) hnk
+    simp at hnk
+    simp [hnk] at this
+    exact this
+  intro h ε hε
+  have h:=h ε hε
+  choose N hN using h
+  simp at hN
+  use N+k
+  constructor
+  . linarith
+  intro n hn
+  simp at hn
+  simp [hn]
+  have hNn:N≤n-k:=by linarith
+  have han:a.m≤n-k:=by linarith
+  have hN:=hN.2 (n-k) (by simp [hNn,han])
+  simp [hNn,han] at hN
+  exact hN
 
 /-- Exercise 6.1.7 -/
 theorem Sequence.isBounded_of_rat (a: Chapter5.Sequence) :
     a.IsBounded ↔ (a:Sequence).IsBounded := by
-  sorry
+  constructor
+  . intro h
+    choose M hM using h
+    use M
+    simp [hM]
+    intro n
+    have:=hM.2 n
+    simp
+    exact_mod_cast this
+  intro h
+  choose M hM using h
+  choose M' hM' using exists_nat_ge M
+  use M'
+  simp
+  intro n
+  have:=hM.2 n
+  simp at this
+  have:=le_trans this hM'
+  exact_mod_cast this
 
 /-- Exercise 6.1.9 -/
 theorem Sequence.lim_div_fail :
@@ -598,11 +1235,90 @@ theorem Sequence.lim_div_fail :
     ∧ b.Convergent
     ∧ lim b = 0
     ∧ ¬ ((a / b).Convergent ∧ lim (a / b) = lim a / lim b) := by
-  sorry
+  let a:ℕ→ℝ:=fun n↦1
+  have ha:(a:Sequence).TendsTo 1:=by
+    intro ε hε
+    use 0
+    simp
+    intro n hn
+    simp at hn
+    simp [hn,a,hε.le]
+  let b:ℕ→ℝ:=fun n↦((-1)^n)/(n+1)
+  have hb:(b:Sequence).TendsTo 0:=by
+    intro ε hε
+    choose N hN using exists_nat_ge (1/ε)
+    use N
+    simp
+    intro n hn
+    simp at hn
+    have:0≤n:=by linarith
+    lift n to ℕ using this
+    simp [hn,b]
+    field_simp at hN ⊢
+    rw [abs_of_nonneg (by linarith)]
+    have:(N:ℝ)≤n:=mod_cast hn
+    nlinarith
+  have ha':=lim_eq.mp ha
+  have hb':=lim_eq.mp hb
+  refine ⟨a,b,ha'.1,hb'.1,hb'.2,?_⟩
+  intro h
+  have h:=h.1
+  choose X hX using h
+  have:=hX 0.5 (by linarith)
+  choose N hN using this
+  have hN0:N≥0:=by
+    have:(a/b:Sequence).m=0:=rfl
+    linarith
+  lift N to ℕ using hN0
+  have h1:=hN.2 N (by simp [hN])
+  simp [hN,dist,a,b] at h1
+  have h2:=hN.2 (N+1) (by simp [hN])
+  simp [hN,show 0≤(N:ℤ)+1 by omega,dist,a,b] at h2
+  rw [abs_sub_comm] at h2
+  by_cases h:Even N
+  . simp [h] at h1 h2
+    ring_nf at h1 h2
+    have:=abs_add_le (1+(N-X)) (2+N+X)
+    ring_nf at this
+    have:|3+(N:ℝ)*2|≤1:=by linarith
+    rw [abs_of_nonneg (by linarith)] at this
+    linarith
+  simp at h
+  simp [h] at h1 h2
+  ring_nf at h1 h2
+  have:=abs_add_le (-1+(-N-X)) (-2-N+X)
+  ring_nf at this
+  have:|-3-(N:ℝ)*2|≤1:=by linarith
+  rw [abs_of_nonpos (by linarith)] at this
+  simp at this
+  linarith
 
 theorem Chapter5.Sequence.IsCauchy_iff (a:Chapter5.Sequence) :
     a.IsCauchy ↔ ∀ ε > (0:ℝ), ∃ N ≥ a.n₀, ∀ n ≥ N, ∀ m ≥ N, |a n - a m| ≤ ε := by
-  sorry
+  constructor
+  . intro h ε hε
+    choose ε' hε' using exists_rat_btwn hε
+    have h:=h ε' (mod_cast hε'.1)
+    choose N hN using h
+    use N
+    simp [hN]
+    intro n hn m hm
+    have hn':=le_trans hN.1 hn
+    have hm':=le_trans hN.1 hm
+    have:=hN.2 n (by simp [hn,hn']) m (by simp [hm,hm'])
+    simp [hn,hn',hm,hm',Rat.Close] at this
+    have:|(a.seq n-a.seq m:ℝ)|≤(ε':ℝ):=mod_cast this
+    linarith
+  intro h ε hε
+  have h:=h ε (mod_cast hε)
+  choose N hN using h
+  use N
+  simp [hN]
+  intro n hn m hm
+  simp at hn hm
+  have:=hN.2 n hn.2 m hm.2
+  simp [hn,hm,Rat.Close]
+  exact_mod_cast this
 end Chapter6
 
 -- additional definitions for exercise 6.1.10
@@ -619,6 +1335,41 @@ abbrev Chapter5.Sequence.RatEquiv (a b: ℕ → ℚ) : Prop :=
 namespace Chapter6
 /-- Exercise 6.1.10 -/
 theorem Chapter5.Sequence.equiv_rat (a b: ℕ → ℚ) :
-  Chapter5.Sequence.Equiv a b ↔ Chapter5.Sequence.RatEquiv a b := by sorry
+  Chapter5.Sequence.Equiv a b ↔ Chapter5.Sequence.RatEquiv a b := by
+  constructor
+  . intro h ε hε
+    rw [Chapter5.Sequence.equiv_iff] at h
+    choose ε' hε' using exists_rat_btwn hε
+    have h:=h ε' (mod_cast hε'.1)
+    choose N hN using h
+    use N
+    intro n hn _
+    simp at hn
+    have hn0:0≤n:=by linarith
+    lift n to ℕ using hn0
+    simp at hn
+    simp [hn,dist]
+    have hN:=hN n hn
+    have:|(a n-b n:ℝ)|≤(ε':ℝ):=mod_cast hN
+    linarith
+  intro h
+  rw [Chapter5.Sequence.equiv_iff]
+  intro ε hε
+  have h:=h ε <| mod_cast hε
+  choose N hN using h
+  by_cases h:N≥0
+  . lift N to ℕ using h
+    use N
+    intro n hn
+    have hN:=hN n (by simp [hn]) (by simp [hn])
+    simp [hn,dist] at hN
+    exact_mod_cast hN
+  simp at h
+  use 0
+  intro n hn
+  have hn:n≥N:=by linarith
+  have hN:=hN n (by simp [hn]) (by simp [hn])
+  simp [hn,dist] at hN
+  exact_mod_cast hN
 
 end Chapter6

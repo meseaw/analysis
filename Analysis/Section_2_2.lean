@@ -84,7 +84,12 @@ lemma Nat.add_succ (n m:Nat) : n + (m++) = (n + m)++ := by
 
 /-- {lean}`n++ = n + 1` (Why?). Compare with Mathlib's {name}`Nat.succ_eq_add_one` -/
 theorem Nat.succ_eq_add_one (n:Nat) : n++ = n + 1 := by
-  sorry
+  revert n; apply induction
+  . exact Nat.zero_succ
+  intro n ih
+  calc
+   (n++)++=(n+1)++:=by rw [ih]
+   _=(n++)+1:=by rw [Nat.succ_add]
 
 /-- Proposition 2.2.4 (Addition is commutative). Compare with Mathlib's {name}`Nat.add_comm` -/
 theorem Nat.add_comm (n m:Nat) : n + m = m + n := by
@@ -98,7 +103,14 @@ theorem Nat.add_comm (n m:Nat) : n + m = m + n := by
 /-- Proposition 2.2.5 (Addition is associative) / Exercise 2.2.1
     Compare with Mathlib's {name}`Nat.add_assoc`. -/
 theorem Nat.add_assoc (a b c:Nat) : (a + b) + c = a + (b + c) := by
-  sorry
+  revert a; apply induction
+  . rw [zero_add,zero_add]
+  intro a ih
+  calc
+    ((a++)+b)+c=((a+b)++)+c:=by rw [Nat.succ_add]
+    _=((a+b)+c)++:=by rw [Nat.succ_add]
+    _=(a+(b+c))++:=by rw [ih]
+    _=(a++)+(b+c):=by rw [Nat.succ_add]
 
 /-- Proposition 2.2.6 (Cancellation law).
     Compare with Mathlib's {name}`Nat.add_left_cancel`. -/
@@ -174,7 +186,17 @@ extracts a witness `x` and a proof `hx : P x` of the property from a hypothesis 
 
 /-- Lemma 2.2.10 (unique predecessor) / Exercise 2.2.2 -/
 lemma Nat.uniq_succ_eq (a:Nat) (ha: a.IsPos) : ∃! b, b++ = a := by
-  sorry
+  have hex(a:Nat)(ha:a.IsPos):∃b:Nat,b++=a:=by
+    revert a; apply induction
+    . intro ha
+      contradiction
+    intro a ih ha
+    exact ⟨a,rfl⟩
+  have heq(a:Nat)(ha:a.IsPos):∀x y:Nat,x++=a→y++=a→x=y:=by
+    intro x y hx hy
+    have hxy:x++=y++:=hx.trans hy.symm
+    exact Nat.succ_cancel hxy
+  exact existsUnique_of_exists_of_unique (hex a ha) (heq a ha)
 
 /-- Definition 2.2.11 (Ordering of the natural numbers).
     This defines the {kw (of := «term_≤_»)}`≤` notation on the natural numbers. -/
@@ -221,13 +243,29 @@ example : (8:Nat) > 5 := by
 
 /-- Compare with Mathlib's {name}`Nat.lt_succ_self`. -/
 theorem Nat.succ_gt_self (n:Nat) : n++ > n := by
-  sorry
+  have h1:∃x:Nat,n++=n+x:=by
+    use 1
+    exact Nat.succ_eq_add_one n
+  have h2(x:Nat):x++≠x:=by
+    revert x; apply induction
+    . intro h
+      have h01:0++=1:=by rfl
+      rw [h01] at h
+      contradiction
+    intro x ih hx
+    have h:x++=x:=by
+      exact Nat.succ_cancel hx
+    contradiction
+  rw [Nat.gt_iff_lt,Nat.lt_iff]
+  exact ⟨h1,fun h=>h2 n h.symm⟩
 
 /-- Proposition 2.2.12 (Basic properties of order for natural numbers) / Exercise 2.2.3
 
 (a) (Order is reflexive). Compare with Mathlib's {name}`Nat.le_refl`. -/
 theorem Nat.ge_refl (a:Nat) : a ≥ a := by
-  sorry
+  rw [Nat.ge_iff_le,Nat.le_iff]
+  use 0
+  rw [add_zero]
 
 @[refl]
 theorem Nat.le_refl (a:Nat) : a ≤ a := a.ge_refl
@@ -238,17 +276,59 @@ example (a b:Nat): a+b ≥ a+b := by rfl
 /-- (b) (Order is transitive).  The {tactic}`obtain` tactic will be useful here.
     Compare with Mathlib's {name}`Nat.le_trans`. -/
 theorem Nat.ge_trans {a b c:Nat} (hab: a ≥ b) (hbc: b ≥ c) : a ≥ c := by
-  sorry
+  obtain ⟨x,hx⟩ :=(Nat.le_iff b a).mp hab
+  obtain ⟨y,hy⟩ :=(Nat.le_iff c b).mp hbc
+  rw [hy,Nat.add_assoc] at hx
+  rw [Nat.ge_iff_le,Nat.le_iff]
+  exact ⟨y+x,hx⟩
 
 theorem Nat.le_trans {a b c:Nat} (hab: a ≤ b) (hbc: b ≤ c) : a ≤ c := Nat.ge_trans hbc hab
 
 /-- (c) (Order is anti-symmetric). Compare with Mathlib's {name}`Nat.le_antisymm`. -/
 theorem Nat.ge_antisymm {a b:Nat} (hab: a ≥ b) (hba: b ≥ a) : a = b := by
-  sorry
+  have h0(x y:Nat):x+y=x→y=0:=by
+    revert x; apply induction
+    . intro h
+      rw [Nat.zero_add] at h
+      exact h
+    intro z ih hz
+    rw [Nat.succ_add] at hz
+    exact ih (Nat.succ_cancel hz)
+  obtain ⟨x,hx⟩ :=(Nat.le_iff b a).mp hab
+  obtain ⟨y,hy⟩ :=(Nat.le_iff a b).mp hba
+  rw [hx,Nat.add_assoc] at hy
+  have hxy:x+y=0:=h0 b (x+y) hy.symm
+  have hx0y0:x=0∧y=0:=Nat.add_eq_zero x y hxy
+  rcases hx0y0 with ⟨hx0,hy0⟩
+  rw [hx0,Nat.add_zero] at hx
+  exact hx
 
 /-- (d) (Addition preserves order, ≥).  Compare with Mathlib's {name}`Nat.add_le_add_right`. -/
 theorem Nat.add_ge_add_right (a b c:Nat) : a ≥ b ↔ a + c ≥ b + c := by
-  sorry
+  constructor
+  . intro h
+    obtain ⟨x,hx⟩ :=(Nat.le_iff b a).mp h
+    rw [
+      hx,
+      Nat.add_assoc,
+      Nat.add_comm x c,
+      ←Nat.add_assoc,
+      Nat.ge_iff_le,
+      Nat.le_iff
+    ]
+    exact ⟨x,rfl⟩
+  . intro h
+    obtain ⟨x,hx⟩ :=(Nat.le_iff (b+c) (a+c)).mp h
+    rw [
+      Nat.add_assoc,
+      Nat.add_comm c x,
+      ←Nat.add_assoc,
+      Nat.add_comm a c,
+      Nat.add_comm (b+x) c,
+    ] at hx
+    rw [Nat.ge_iff_le,Nat.le_iff]
+    have:a=b+x:=Nat.add_left_cancel c a (b+x) hx
+    exact ⟨x,this⟩
 
 /-- (d) (Addition preserves order, ≥).  Compare with Mathlib's {name}`Nat.add_le_add_left`.  -/
 theorem Nat.add_ge_add_left (a b c:Nat) : a ≥ b ↔ c + a ≥ c + b := by
@@ -263,11 +343,92 @@ theorem Nat.add_le_add_left (a b c:Nat) : a ≤ b ↔ c + a ≤ c + b := add_ge_
 
 /-- (e) a < b iff a++ ≤ b.  Compare with Mathlib's {name}`Nat.succ_le_iff`. -/
 theorem Nat.lt_iff_succ_le (a b:Nat) : a < b ↔ a++ ≤ b := by
-  sorry
+  constructor
+  . intro h
+    rw [
+      Nat.succ_eq_add_one,
+      Nat.le_iff,
+    ]
+    rw [Nat.lt_iff] at h
+    obtain ⟨hba,hne⟩:=h
+    obtain ⟨x,hbax⟩:=hba
+    have hxnz:x≠0:=by
+      by_contra hxez
+      rw [
+        hxez,
+        Nat.add_zero
+      ] at hbax
+      exact hne hbax.symm
+    have hpre(z:Nat)(hz:z.IsPos):∃y,y+1=z:=by
+      revert z; apply induction
+      . intro hz
+        contradiction
+      intro z ih hz
+      exact ⟨z,(Nat.succ_eq_add_one z).symm⟩
+    obtain ⟨y,hy⟩:=hpre x hxnz
+    rw [
+      hbax,
+      hy.symm,
+      Nat.add_comm y 1,
+      ←Nat.add_assoc
+    ]
+    exact ⟨y,rfl⟩
+  . intro h
+    rw [
+      Nat.succ_eq_add_one,
+      Nat.le_iff
+    ] at h
+    obtain ⟨y,hy⟩:=h
+    rw [
+      Nat.add_assoc
+    ] at hy
+    have hab:a≤b:=by
+      rw [
+        Nat.le_iff
+      ]
+      exact ⟨(1+y),hy⟩
+    have hne:a≠b:=by
+      by_contra heq
+      rw [
+        ←Nat.add_zero b,
+        heq,
+      ] at hy
+      have h0:1+y=0:=(Nat.add_left_cancel b 0 (1+y) hy).symm
+      rw [
+        Nat.add_comm,
+        ←Nat.succ_eq_add_one
+      ] at h0
+      exact Nat.succ_ne y h0
+    exact ⟨hab,hne⟩
 
 /-- (f) a < b if and only if b = a + d for positive d. -/
 theorem Nat.lt_iff_add_pos (a b:Nat) : a < b ↔ ∃ d:Nat, d.IsPos ∧ b = a + d := by
-  sorry
+  constructor
+  . intro h
+    rw [Nat.lt_iff] at h
+    obtain ⟨hba,hne⟩:=h
+    obtain ⟨x,hbax⟩:=hba
+    have hxnz:x≠0:=by
+      by_contra hxez
+      rw [
+        hxez,
+        Nat.add_zero
+      ] at hbax
+      exact hne hbax.symm
+    exact ⟨x,hxnz,hbax⟩
+  . intro h
+    rw [Nat.lt_iff]
+    obtain ⟨x,hx⟩ :=h
+    obtain ⟨hxnz,hbax⟩ :=hx
+    have hne:a≠b:=by
+      by_contra heq
+      rw [
+        ←Nat.add_zero b,
+        heq
+      ] at hbax
+      have x0:x=0:=(Nat.add_left_cancel b 0 x hbax).symm
+      exact hxnz x0
+    exact ⟨⟨x,hbax⟩,hne⟩
 
 /-- If a < b then a ̸= b, -/
 theorem Nat.ne_of_lt (a b:Nat) : a < b → a ≠ b := by
@@ -299,7 +460,12 @@ theorem Nat.lt_of_le_of_lt {a b c : Nat} (hab: a ≤ b) (hbc: b < c) : a < c := 
 /-- This lemma was a {lit}`why?` statement from Proposition 2.2.13,
 but is more broadly useful, so is extracted here. -/
 theorem Nat.zero_le (a:Nat) : 0 ≤ a := by
-  sorry
+  rw [
+    Nat.le_iff,
+    ←Nat.add_zero a,
+    Nat.add_comm a 0,
+  ]
+  exact ⟨a,rfl⟩
 
 /-- Proposition 2.2.13 (Trichotomy of order for natural numbers) / Exercise 2.2.4
     Compare with Mathlib's {name}`trichotomous`.  Parts of this theorem have been placed
@@ -315,9 +481,13 @@ theorem Nat.trichotomous (a b:Nat) : a < b ∨ a = b ∨ a > b := by
   . rw [lt_iff_succ_le] at case1
     rw [le_iff_lt_or_eq] at case1
     tauto
-  . have why : a++ > b := by sorry
+  . have why : a++ > b := by
+      rw [case2]
+      exact Nat.succ_gt_self b
     tauto
-  have why : a++ > b := by sorry
+  have why : a++ > b := by
+    have:a<a++:=(Nat.succ_gt_self a)
+    exact Nat.lt_of_le_of_lt (Nat.le_of_lt case3) this
   tauto
 
 /--
@@ -332,20 +502,28 @@ theorem Nat.trichotomous (a b:Nat) : a < b ∨ a = b ∨ a > b := by
 def Nat.decLe : (a b : Nat) → Decidable (a ≤ b)
   | 0, b => by
     apply isTrue
-    sorry
+    exact Nat.zero_le b
   | a++, b => by
     cases decLe a b with
     | isTrue h =>
       cases decEq a b with
       | isTrue h =>
         apply isFalse
-        sorry
-      | isFalse h =>
+        by_contra hc
+        rw [h] at hc
+        have hb:b<b++:=Nat.succ_gt_self b
+        have:b++<b++:=Nat.lt_of_le_of_lt hc hb
+        exact Nat.not_lt_self this
+      | isFalse hne =>
         apply isTrue
-        sorry
+        have:a<b:=(Nat.lt_iff a b).mpr ⟨h,hne⟩
+        exact (Nat.lt_iff_succ_le a b).mp this
     | isFalse h =>
       apply isFalse
-      sorry
+      by_contra hc
+      have ha:a≤a++:=Nat.le_of_lt (Nat.succ_gt_self a)
+      have:a≤b:=Nat.le_trans ha hc
+      exact h this
 
 instance Nat.decidableRel : DecidableRel (· ≤ · : Nat → Nat → Prop) := Nat.decLe
 
@@ -406,20 +584,167 @@ example (a b c d e:Nat) (hab: a ≤ b) (hbc: b < c) (hde: d < e) :
 theorem Nat.strong_induction {m₀:Nat} {P: Nat → Prop}
   (hind: ∀ m, m ≥ m₀ → (∀ m', m₀ ≤ m' ∧ m' < m → P m') → P m) :
     ∀ m, m ≥ m₀ → P m := by
-  sorry
+  have:∀m,m≥m₀→(∀m',m₀≤m'∧m'<m→P m'):=by
+    intro m
+    revert m; apply induction
+    . intro hm₀ m' hm'
+      obtain ⟨h0',h'0⟩:=hm'
+      have:zero<zero:=Nat.lt_of_le_of_lt (Nat.zero_le m') h'0
+      exact (Nat.not_lt_self this).elim
+    intro n ih hn m' hm'
+    obtain ⟨h0',h'n⟩:=hm'
+    rw [
+      Nat.lt_iff_succ_le,
+      Nat.succ_eq_add_one,
+      Nat.succ_eq_add_one,
+      ←Nat.add_le_add_right,
+      Nat.le_iff_lt_or_eq
+    ] at h'n
+    rcases h'n with hlt|heq
+    . apply hind m' h0'
+      intro l hl
+      apply ih (Nat.le_trans h0' (Nat.le_of_lt hlt)) l
+      exact ⟨hl.1,Nat.lt_of_le_of_lt (Nat.le_of_lt hl.2) hlt⟩
+    apply hind m' h0'
+    intro l hl
+    rw [heq] at h0'
+    apply ih h0' l
+    rw [heq.symm]
+    exact hl
+  intro m hm
+  exact hind m hm (this m hm)
 
 /-- Exercise 2.2.6 (backwards induction)
     Compare with Mathlib's {name}`Nat.decreasingInduction`. -/
 theorem Nat.backwards_induction {n:Nat} {P: Nat → Prop}
   (hind: ∀ m, P (m++) → P m) (hn: P n) :
     ∀ m, m ≤ n → P m := by
-  sorry
+  have:(∀m≤n,P m)↔(∀k≤n,∃m,n=m+k∧P m):=by
+    constructor
+    . intro h k hk
+      rw [
+        Nat.le_iff
+      ] at hk
+      obtain ⟨m,hm⟩:=hk
+      rw [
+        Nat.add_comm
+      ] at hm
+      have:m≤n:=by
+        rw [
+          Nat.le_iff
+        ]
+        exact ⟨k,hm⟩
+      use m
+      exact ⟨hm,(h m this)⟩
+    . intro h m hm
+      rw [
+        Nat.le_iff
+      ] at hm
+      obtain ⟨k,hk⟩:=hm
+      have:k≤n:=by
+        rw [
+          Nat.le_iff,
+          hk,
+          Nat.add_comm
+        ]
+        exact ⟨m,rfl⟩
+      obtain ⟨l,hl⟩:=h k this
+      obtain ⟨hlk,hpl⟩:=hl
+      have:l=m:=by
+        rw [
+          hk,
+          Nat.add_comm,
+          Nat.add_comm l k
+        ] at hlk
+        exact (Nat.add_left_cancel k m l hlk).symm
+      rw [
+        this
+      ] at hpl
+      exact hpl
+  rw [this]
+  intro k
+  revert k; apply induction
+  . intro h
+    use n
+    exact ⟨by rw [Nat.add_zero],hn⟩
+  . intro k ih hk
+    have:k≤n:=Nat.le_of_lt ((Nat.lt_iff_succ_le k n).mpr hk)
+    obtain ⟨r,hr⟩:=ih this
+    obtain ⟨hrk,hpr⟩:=hr
+    have hrpos:r≠0:=by
+      by_contra h
+      rw [
+        h,
+        Nat.zero_add
+      ] at hrk
+      have:k<n:=(Nat.lt_iff_succ_le k n).mpr hk
+      rw [
+        hrk
+      ] at this
+      exact Nat.not_lt_self this
+    obtain ⟨l,hl,_⟩:=Nat.uniq_succ_eq r hrpos
+    rw [
+      hl.symm,
+      Nat.succ_add,
+      ←Nat.add_succ
+    ] at hrk
+    rw [
+      hl.symm
+    ] at hpr
+    exact ⟨l,⟨hrk,hind l hpr⟩⟩
 
 /-- Exercise 2.2.7 (induction from a starting point)
     Compare with Mathlib's {name}`Nat.le_induction`. -/
 theorem Nat.induction_from {n:Nat} {P: Nat → Prop} (hind: ∀ m, P m → P (m++)) :
     P n → ∀ m, m ≥ n → P m := by
-  sorry
+  intro hn
+  have:(∀m≥n,P m)↔(∀k,P (n+k)):=by
+    constructor
+    . intro h k
+      apply h (n+k)
+      rw [
+        Nat.ge_iff_le,
+        Nat.le_iff
+      ]
+      exact ⟨k,rfl⟩
+    . intro h m hm
+      rw [
+        Nat.ge_iff_le,
+        Nat.le_iff
+      ] at hm
+      obtain ⟨k,hk⟩:=hm
+      rw [hk]
+      exact h k
+  rw [this]
+  intro k
+  revert k; apply induction
+  . rw [Nat.add_zero]
+    exact hn
+  intro k hk
+  rw [
+    Nat.add_succ
+  ]
+  exact hind (n+k) hk
+
+/-- a<b===c+a<c+b -/
+theorem Nat.add_lt_add_left(a b c:Nat):a<b↔c+a<c+b:=by
+  constructor
+  . intro hab
+    have hle:c+a≤c+b:=(Nat.add_le_add_left a b c).mp (Nat.le_of_lt hab)
+    have hne:c+a≠c+b:=by
+      by_contra h
+      have:a=b:=Nat.add_left_cancel c a b h
+      have:a≠b:=Nat.ne_of_lt a b hab
+      contradiction
+    exact ⟨hle,hne⟩
+  . intro hab
+    have hle:a≤b:=(Nat.add_le_add_left a b c).mpr (Nat.le_of_lt hab)
+    have hne:a≠b:=by
+      by_contra h
+      rw [
+        h
+      ] at hab
+      exact Nat.not_lt_self hab
+    exact ⟨hle,hne⟩
 
 end Chapter2
-

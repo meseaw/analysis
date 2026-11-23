@@ -174,11 +174,60 @@ example : (0.1:ℚ).Steady ((fun n:ℕ ↦ (10:ℚ) ^ (-(n:ℤ)-1) ):Sequence) :
 /--
 Example 5.1.5: The sequence 0.1, 0.01, 0.001, ... is not 0.01-steady. Left as an exercise.
 -/
-example : ¬(0.01:ℚ).Steady ((fun n:ℕ ↦ (10:ℚ) ^ (-(n:ℤ)-1) ):Sequence) := by sorry
+example : ¬(0.01:ℚ).Steady ((fun n:ℕ ↦ (10:ℚ) ^ (-(n:ℤ)-1) ):Sequence) := by
+  intro h
+  rw [Rat.Steady.coe] at h
+  have h:=h 0 1
+  simp [Rat.Close] at h
+  norm_num at h
 
 /-- Example 5.1.5: The sequence 1, 2, 4, 8, ... is not ε-steady for any ε. Left as an exercise.
 -/
-example (ε:ℚ) : ¬ ε.Steady ((fun n:ℕ ↦ (2 ^ (n+1):ℚ) ):Sequence) := by sorry
+example (ε:ℚ) : ¬ ε.Steady ((fun n:ℕ ↦ (2 ^ (n+1):ℚ) ):Sequence) := by
+  intro h
+  rw [Rat.Steady.coe] at h
+  by_cases hε:ε≤0
+  . have h:=h 0 1
+    simp [Rat.Close] at h
+    norm_num at h
+    linarith
+  simp at hε
+  have hnumpos:0<ε.num:=by
+    rw [←Rat.num_div_den ε] at hε
+    have:0<(ε.den:ℚ):=by exact_mod_cast ε.den_pos
+    field_simp at hε
+    have:0<(ε.num:ℚ):=by grind
+    exact_mod_cast this
+  have h:=h (ε.num.toNat) (ε.num.toNat+1)
+  have hnum:=Int.toNat_of_nonneg hnumpos.le
+  simp [Rat.Close,pow_succ] at h
+  ring_nf at h
+  rw [abs_neg] at h
+  have h:|2^(ε.num.toNat:ℤ)*2|≤ε:=by exact_mod_cast h
+  rw [hnum,abs_of_nonneg (by
+    have:=pow_pos (show 0<2 by simp) ε.num.toNat
+    have:(0:ℚ)<2^((ε.num.toNat):ℤ):=by exact_mod_cast this
+    rw [hnum] at this
+    linarith
+  )] at h
+  have:(2:ℚ)^ε.num≥ε.num:=by
+    have:=Section_4_3.two_pow_geq ε.num.toNat
+    have:(2:ℚ)^(ε.num.toNat:ℤ)≥(ε.num.toNat:ℤ):=by exact_mod_cast this
+    rw [hnum] at this
+    exact this
+  have h':(2:ℚ)^ε.num*2>ε.num:=by
+    have:=pow_pos (show 0<2 by simp) ε.num.toNat
+    have:(0:ℚ)<2^((ε.num.toNat):ℤ):=by exact_mod_cast this
+    rw [hnum] at this
+    linarith
+  have:(ε.num:ℚ)≥ε.num/ε.den:=by
+    field_simp
+    have:=ε.den_pos
+    have:1≤ε.den:=by omega
+    exact_mod_cast this
+  rw [Rat.num_div_den ε] at this
+  have:=lt_of_le_of_lt this h'
+  linarith
 
 /-- Example 5.1.5:The sequence 2, 2, 2, ... is ε-steady for any ε > 0.
 -/
@@ -256,7 +305,19 @@ Example 5.1.7
 The sequence 10, 0, 0, ... is eventually ε-steady for every ε > 0. Left as an exercise.
 -/
 lemma Sequence.ex_5_1_7_d {ε:ℚ} (hε:ε>0) :
-    ε.EventuallySteady ((fun n:ℕ ↦ if n=0 then (10:ℚ) else (0:ℚ) ):Sequence) := by sorry
+    ε.EventuallySteady ((fun n:ℕ ↦ if n=0 then (10:ℚ) else (0:ℚ) ):Sequence) := by
+    refine ⟨1,by simp,?_⟩
+    rw [Rat.Steady]
+    intro n hn m hm
+    simp at hn hm
+    rw [from_eval _ hn,from_eval _ hm,eval_coe_at_int,eval_coe_at_int]
+    have hnnonneg:n≥0:=by omega
+    have hmnonneg:m≥0:=by omega
+    have hnnz:n.toNat≠0:=by omega
+    have hmnz:m.toNat≠0:=by omega
+    simp only [hnnonneg,hmnonneg,hnnz,hmnz]
+    simp [Rat.Close]
+    exact hε.le
 
 abbrev Sequence.IsCauchy (a:Sequence) : Prop := ∀ ε > (0:ℚ), ε.EventuallySteady a
 
@@ -301,14 +362,151 @@ noncomputable def Sequence.sqrt_two : Sequence := (fun n:ℕ ↦ ((⌊ (Real.sqr
 /--
   Example 5.1.10. (This requires extensive familiarity with Mathlib's API for the real numbers.)
 -/
-theorem Sequence.ex_5_1_10_a : (1:ℚ).Steady sqrt_two := by sorry
+theorem Sequence.ex_5_1_10_a : (1:ℚ).Steady sqrt_two := by
+  rw [Rat.Steady]
+  intro n hn m hm
+  rw [
+    show sqrt_two.n₀=0 by rfl
+  ] at hn hm
+  lift n to ℕ using (mod_cast hn)
+  lift m to ℕ using (mod_cast hm)
+  norm_cast at hn hm
+  simp [sqrt_two,eval_coe_at_int,Rat.Close]
+  have hlb:∀n:ℕ,((⌊(Real.sqrt 2)*10^n⌋/10^n):ℚ)≥1:=by
+    intro n
+    field_simp
+    have:(10:ℚ)^n=⌊(1:ℝ)*10^n⌋:=by
+      norm_num
+      rw [
+        show (10^n:ℝ)=((10^n:ℤ):ℝ) by norm_num,
+        Int.floor_intCast
+      ]
+      norm_num
+    rw [this]
+    have h1:1≤Real.sqrt 2:=by
+      have:1*1≤Real.sqrt 2*Real.sqrt 2:=by norm_num
+      have:0≤Real.sqrt 2:=Real.sqrt_nonneg _
+      nlinarith
+    have:(1:ℝ)*10^n≤Real.sqrt 2*10^n:=by
+      have:=pow_nonneg (show 0≤10 by simp) n
+      have:0≤(10^n:ℝ):=mod_cast this
+      nlinarith
+    have:=Int.floor_le_floor this
+    exact_mod_cast this
+  have hub:∀n:ℕ,((⌊(Real.sqrt 2)*10^n⌋/10^n):ℚ)≤2:=by
+    intro n
+    field_simp
+    have:2*(10:ℚ)^n=⌊(2:ℝ)*10^n⌋:=by
+      rw [
+        show (2*10^n:ℝ)=(((2*10^n:ℤ)):ℝ) by norm_num,
+        Int.floor_intCast
+      ]
+      norm_num
+    rw [mul_comm] at this
+    rw [this]
+    have h2:Real.sqrt 2≤2:=by
+      have:Real.sqrt 2*Real.sqrt 2≤4:=by norm_num
+      nlinarith
+    have:Real.sqrt 2*10^n≤2*10^n:=by
+      have:=pow_nonneg (show 0≤10 by simp) n
+      have:0≤(10^n:ℝ):=mod_cast this
+      nlinarith
+    have:=Int.floor_le_floor this
+    exact_mod_cast this
+  rw [abs_le]
+  constructor
+  . linarith [hlb n,hub m]
+  linarith [hub n,hlb m]
 
 /--
   Example 5.1.10. (This requires extensive familiarity with Mathlib's API for the real numbers.)
 -/
-theorem Sequence.ex_5_1_10_b : (0.1:ℚ).Steady (sqrt_two.from 1) := by sorry
+theorem Sequence.ex_5_1_10_b : (0.1:ℚ).Steady (sqrt_two.from 1) := by
+  intro n hn m hm
+  rw [
+    show (sqrt_two.from 1).n₀=1 by
+      simp
+      rw [show sqrt_two.n₀=0 by rfl]
+      simp
+  ] at hn hm
+  rw [from_eval _ hn,from_eval _ hm]
+  lift n to ℕ using (mod_cast (by omega))
+  lift m to ℕ using (mod_cast (by omega))
+  norm_cast at hn hm
+  simp [sqrt_two,eval_coe_at_int,Rat.Close]
+  have hlb:∀n:ℕ,((⌊(Real.sqrt 2)*10^(n+1)⌋/10^(n+1)):ℚ)≥1.4:=by
+    intro n
+    field_simp
+    simp only [pow_succ]
+    rw [mul_comm,mul_assoc,show (10:ℚ)*1.4=14 by norm_num]
+    change _≥_
+    rw [mul_comm,mul_assoc]
+    change _≤_
+    have:(10:ℚ)^n*14=⌊10^n*(14:ℝ)⌋:=by
+      rw [
+        show (10^n*14:ℝ)=((10^n*14:ℤ):ℝ) by norm_num,
+        Int.floor_intCast
+      ]
+      norm_num
+    rw [this]
+    have h1:14≤10*Real.sqrt 2:=by
+      have:1.4≤Real.sqrt 2:=by
+        have:1.4*1.4≤Real.sqrt 2*Real.sqrt 2:=by norm_num
+        have:0≤Real.sqrt 2:=Real.sqrt_nonneg _
+        nlinarith
+      nlinarith
+    have:10^n*14≤10^n*(10*Real.sqrt 2):=by
+      have:=pow_nonneg (show 0≤10 by simp) n
+      have:0≤(10^n:ℝ):=mod_cast this
+      nlinarith
+    have:=Int.floor_le_floor this
+    exact_mod_cast this
+  have hub:∀n:ℕ,((⌊(Real.sqrt 2)*10^(n+1)⌋/10^(n+1)):ℚ)≤1.5:=by
+    intro n
+    field_simp
+    simp only [pow_succ]
+    change _≥_
+    rw [mul_assoc,show (10:ℚ)*1.5=15 by norm_num]
+    change _≤_
+    rw [mul_comm,mul_assoc]
+    have:(10:ℚ)^n*15=⌊10^n*(15:ℝ)⌋:=by
+      rw [
+        show (10^n*15:ℝ)=((10^n*15:ℤ):ℝ) by norm_num,
+        Int.floor_intCast
+      ]
+      norm_num
+    rw [this]
+    have h1:10*Real.sqrt 2≤15:=by
+      have:Real.sqrt 2≤1.5:=by
+        have:Real.sqrt 2*Real.sqrt 2≤1.5*1.5:=by norm_num
+        nlinarith
+      nlinarith
+    have:10^n*(10*Real.sqrt 2)≤10^n*15:=by
+      have:=pow_nonneg (show 0≤10 by simp) n
+      have:0≤(10^n:ℝ):=mod_cast this
+      nlinarith
+    have:=Int.floor_le_floor this
+    exact_mod_cast this
+  rw [abs_le]
+  let n':=n-1
+  have hn':n'+1=n:=by simp [n',hn]
+  let m':=m-1
+  have hm':m'+1=m:=by simp [m',hm]
+  have hlbn:=hlb n'
+  have hubn:=hub n'
+  rw [hn'] at hlbn hubn
+  have hlbm:=hlb m'
+  have hubm:=hub m'
+  rw [hm'] at hlbm hubm
+  constructor
+  . linarith [hlbn,hubm]
+  linarith [hubn,hlbm]
 
-theorem Sequence.ex_5_1_10_c : (0.1:ℚ).EventuallySteady sqrt_two := by sorry
+theorem Sequence.ex_5_1_10_c : (0.1:ℚ).EventuallySteady sqrt_two := by
+  use 1
+  rw [show sqrt_two.n₀=0 by rfl]
+  simp
+  exact ex_5_1_10_b
 
 /-- Proposition 5.1.11. The harmonic sequence, defined as a₁ = 1, a₂ = 1/2, ... is a Cauchy sequence. -/
 theorem Sequence.IsCauchy.harmonic : (mk' 1 (fun n ↦ (1:ℚ)/n)).IsCauchy := by
@@ -366,7 +564,20 @@ lemma Sequence.isBounded_def (a:Sequence) : a.IsBounded ↔ ∃ M ≥ 0, a.Bound
 example : BoundedBy ![1,-2,3,-4] 4 := by intro i; fin_cases i <;> norm_num
 
 /-- Example 5.1.13 (b) -/
-example : ¬((fun n:ℕ ↦ (-1)^n * (n+1:ℚ)):Sequence).IsBounded := by sorry
+example : ¬((fun n:ℕ ↦ (-1)^n * (n+1:ℚ)):Sequence).IsBounded := by
+  intro h
+  choose M hM using h
+  have hb:=hM.2
+  simp only [Sequence.BoundedBy] at hb
+  specialize hb (Int.ceil M)
+  have h:=le_trans hM.1 (Int.le_ceil M)
+  have:0≤Int.ceil M:=mod_cast h
+  simp [this] at hb
+  have:=Int.toNat_of_nonneg this
+  have:((Int.ceil M).toNat:ℚ)=Int.ceil M:=mod_cast this
+  rw [this,abs_of_nonneg (by linarith)] at hb
+  have:=Int.le_ceil M
+  linarith
 
 /-- Example 5.1.13 (c) -/
 example : ((fun n:ℕ ↦ (-1:ℚ)^n):Sequence).IsBounded := by
@@ -399,18 +610,154 @@ lemma IsBounded.finite {n:ℕ} (a: Fin n → ℚ) : ∃ M ≥ 0,  BoundedBy a M 
   . grind
   convert h2; simp
 
+def Sequence.prefix_max (a:Sequence):ℕ→ℚ
+| 0=>
+  abs a.seq (a.n₀+0)
+| n+1=>
+  max (abs a.seq (a.n₀+n+1)) (prefix_max a n)
+
+lemma Sequence.prefix_max_ge (a:Sequence) (n:ℕ):∀i≤n,(prefix_max a n)≥abs a.seq (a.n₀+i):=by
+  induction n with
+  | zero=>
+    simp [prefix_max]
+  | succ n ih=>
+    intro i hi
+    simp [prefix_max]
+    by_cases h:i=n+1
+    . left
+      rw [h,add_assoc,show ((n+1:ℕ):ℤ)=(n:ℤ)+1 by norm_num]
+    right
+    exact ih i (by omega)
+
 /-- Lemma 5.1.15 (Cauchy sequences are bounded) / Exercise 5.1.1 -/
 lemma Sequence.isBounded_of_isCauchy {a:Sequence} (h: a.IsCauchy) : a.IsBounded := by
-  sorry
+  by_contra hb
+  rw [not_exists] at hb
+  simp only [Sequence.BoundedBy] at hb
+  have hn:∀x≥0,∃n:ℤ,abs (a.seq n)>x:=by
+    intro x hx
+    specialize hb x
+    simp [hx] at hb
+    exact hb
+  specialize h 1
+  simp [Rat.EventuallySteady] at h
+  choose N hN using h
+  have h:=hN.2
+  simp [Rat.Steady] at h
+  specialize h N
+  simp [hN.1] at h
+  let i:=(N-a.n₀).toNat
+  have:N-a.n₀≥0:=by simp [hN.1]
+  have hi:=Int.toNat_of_nonneg this
+  let M:=(prefix_max a i)+1
+  choose m hm using (hn M (by
+    have:=prefix_max_ge a i 0 (by simp)
+    simp at this
+    simp [M]
+    have ha:abs a.seq a.n₀≥0:=by simp
+    have:=le_trans ha this
+    linarith
+  ))
+  have hNm:N≤m:=by
+    by_contra h
+    simp at h
+    by_cases h0:m≥a.n₀
+    . let j:=(m-a.n₀).toNat
+      have:m-a.n₀≥0:=by simp [h0]
+      have hj:=Int.toNat_of_nonneg this
+      have:=prefix_max_ge a i j (by
+        simp [i,j]
+        left
+        exact h.le
+      )
+      simp [j,hj] at this
+      simp [M] at hm
+      linarith
+    simp at h0
+    rw [a.vanish m h0] at hm
+    simp [M] at hm
+    have:=prefix_max_ge a i 0 (by simp)
+    simp at this
+    have ha:abs a.seq a.n₀≥0:=by simp
+    have:=le_trans ha this
+    linarith
+  specialize h m
+  have:=le_trans hN.1 hNm
+  simp [this,hNm,Rat.Close] at h
+  simp [M] at hm
+  have:=prefix_max_ge a i i (by simp)
+  rw [
+    show a.n₀+i=N by simp [i,hi]
+  ] at this
+  have h':abs (a.seq N-a.seq m)≥(abs a.seq m)-(abs a.seq N):=by
+    rw [abs_sub_comm]
+    exact abs_sub_abs_le_abs_sub (a.seq m) (a.seq N)
+  have:abs a.seq m-abs a.seq N>1:=by
+    have:a.prefix_max i+1≥abs a.seq N+1:=by linarith
+    have:=lt_of_le_of_lt this hm
+    simp at this
+    simp
+    linarith
+  have:=lt_of_lt_of_le this h'
+  linarith
 
 /-- Exercise 5.1.2 -/
 theorem Sequence.isBounded_add {a b:ℕ → ℚ} (ha: (a:Sequence).IsBounded) (hb: (b:Sequence).IsBounded):
-    (a + b:Sequence).IsBounded := by sorry
+    (a + b:Sequence).IsBounded := by
+  choose N hN using ha
+  choose M hM using hb
+  use N+M
+  constructor
+  . linarith
+  intro n
+  by_cases hn:¬0≤n
+  . simp [hn]
+    linarith
+  simp at hn
+  have hN:=hN.2 n
+  have hM:=hM.2 n
+  have:=abs_add_le ((a:Sequence).seq n) ((b:Sequence).seq n)
+  simp [hn]
+  simp [hn] at this hN hM
+  linarith
 
 theorem Sequence.isBounded_sub {a b:ℕ → ℚ} (ha: (a:Sequence).IsBounded) (hb: (b:Sequence).IsBounded):
-    (a - b:Sequence).IsBounded := by sorry
+    (a - b:Sequence).IsBounded := by
+  choose N hN using ha
+  choose M hM using hb
+  use N+M
+  constructor
+  . linarith
+  intro n
+  by_cases hn:¬0≤n
+  . simp [hn]
+    linarith
+  simp at hn
+  have hN:=hN.2 n
+  have hM:=hM.2 n
+  have:=abs_add_le ((a:Sequence).seq n) (-(b:Sequence).seq n)
+  simp [hn]
+  simp [hn,←sub_eq_add_neg] at this hN hM
+  linarith
 
 theorem Sequence.isBounded_mul {a b:ℕ → ℚ} (ha: (a:Sequence).IsBounded) (hb: (b:Sequence).IsBounded):
-    (a * b:Sequence).IsBounded := by sorry
+    (a * b:Sequence).IsBounded := by
+  choose N hN using ha
+  choose M hM using hb
+  use N*M
+  constructor
+  . exact mul_nonneg hN.1 hM.1
+  intro n
+  by_cases hn:¬0≤n
+  . simp [hn]
+    exact mul_nonneg hN.1 hM.1
+  simp at hn
+  have hN:=hN.2 n
+  have hM:=hM.2 n
+  simp [hn]
+  simp [hn] at hN hM
+  have:=abs_nonneg (a n.toNat)
+  have:=abs_nonneg (b n.toNat)
+  nlinarith
 
 end Chapter5
