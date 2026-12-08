@@ -45,11 +45,48 @@ theorem Filter.Tendsto.AtTop.iff {X: Set ℝ} (f:ℝ → ℝ) (L:ℝ) : Filter.T
 
 /-- Exercise 9.10.4 -/
 example : Filter.Tendsto (fun x:ℝ ↦ 1/x) (.atTop ⊓ .principal (.Ioi 0)) (nhds 0) := by
-  sorry
+  rw [Filter.Tendsto.AtTop.iff]
+  intro ε hε
+  obtain ⟨M,hM⟩:=exists_nat_gt (1/ε)
+  use M
+  intro x hx
+  simp at hx
+  rw [sub_zero,abs_of_nonneg (by simp [hx.1.le]),div_lt_iff₀ hx.1]
+  field_simp at hM
+  apply lt_of_lt_of_le hM
+  field_simp
+  exact hx.2
 
 open Classical in
 /-- Exercise 9.10.1 -/
 example (a:ℕ → ℝ) (L:ℝ) : Filter.Tendsto (fun x:ℝ ↦ (if h:(∃ n:ℕ, x = n) then a h.choose else 0)) (.atTop ⊓ .principal ((fun n:ℕ ↦ (n:ℝ)) '' .univ)) (nhds L) ↔ Filter.atTop.Tendsto a (nhds L) := by
-  sorry
+  rw [Filter.Tendsto.AtTop.iff]
+  constructor
+  . intro h
+    rw [Metric.tendsto_atTop]
+    intro ε hε
+    specialize h ε hε
+    obtain ⟨M,hM⟩:=h
+    obtain ⟨N,hN⟩:=exists_nat_gt M
+    use N
+    intro n hn
+    replace hn:(N:ℝ)≤n:=mod_cast hn
+    simp [dist]
+    specialize hM n (by simp; linarith)
+    simp at hM
+    exact hM
+  intro h ε hε
+  rw [Metric.tendsto_atTop] at h
+  specialize h ε hε
+  obtain ⟨N,hN⟩:=h
+  use N
+  intro x hx
+  simp at hx
+  obtain ⟨⟨n,hn⟩,hx⟩:=hx
+  subst x
+  simp at hx
+  specialize hN n hx
+  simp [dist] at hN ⊢
+  exact hN
 
 end Chapter9

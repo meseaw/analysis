@@ -27,7 +27,30 @@ theorem _root_.Filter.Tendsto.of_div {X: Set ℝ} {f g: ℝ → ℝ} {x₀ f'x�
   (∃ δ > 0, ∀ x ∈ X \ {x₀} ∩ .Ioo (x₀ - δ) (x₀ + δ), g x ≠ 0) ∧
   (nhdsWithin x₀ (X \ {x₀})).Tendsto (fun x ↦ f x / g x) (nhds (f'x₀ / g'x₀))
   := by
-  sorry
+  refine (have hgx:_:=?_; ⟨hgx,?_⟩)
+  . rw [HasDerivWithinAt.iff,Metric.tendsto_nhdsWithin_nhds] at hg'x₀
+    specialize hg'x₀ (|g'x₀|/2) (by simp [hg_non])
+    obtain ⟨δ,hδ,hg'⟩:=hg'x₀
+    refine ⟨δ,hδ,?_⟩
+    intro x hx hgx
+    specialize hg' hx.1 (by simp [dist]; grind)
+    simp [hgx₀,hgx] at hg'
+    have:|g'x₀| >0:=by simp [hg_non]
+    linarith
+  obtain ⟨δ,hδ,hgx⟩:=hgx
+  rw [HasDerivWithinAt.iff] at hf'x₀ hg'x₀
+  apply hf'x₀.div hg'x₀ hg_non |>.congr'
+  filter_upwards [
+    self_mem_nhdsWithin,
+    Filter.Eventually.filter_mono nhdsWithin_le_nhds (Metric.ball_mem_nhds x₀ hδ)
+  ]
+  intro x hx hd
+  simp [dist] at hd
+  specialize hgx x ⟨hx,by grind⟩
+  simp at hx
+  simp [hgx₀,hfx₀]
+  have:x-x₀≠0:=by grind
+  field_simp
 
 /-- Proposition 10.5.2 (L'Hôpital's rule, II) -/
 theorem _root_.Filter.Tendsto.of_div' {a b L:ℝ} (hab: a < b) {f g f' g': ℝ → ℝ}
